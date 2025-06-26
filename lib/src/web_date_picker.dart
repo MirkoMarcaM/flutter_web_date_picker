@@ -28,7 +28,79 @@ const kNumberCellsOfMonth = 42;
 ///
 /// The [asDialog] argument will show the picker as dialog. By default, the picker is show as dropdown
 ///
-Future<DateTimeRange?> showWebDatePicker({
+Future<DateTime?> showWebDatePicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  DateTime? firstDate,
+  DateTime? lastDate,
+  double? width,
+  bool withoutActionButtons = false,
+  Color? weekendDaysColor,
+  Color? selectedDayColor,
+  Color? confirmButtonColor,
+  Color? cancelButtonColor,
+  Color? backgroundColor,
+  int? firstDayOfWeekIndex,
+  bool asDialog = false,
+  List<DateTime>? blockedDates,
+  bool closeOnDaySelected = true,
+  final void Function()? onDateDeleted,
+}) {
+  if (asDialog) {
+    final renderBox = context.findRenderObject()! as RenderBox;
+    return showDialog<DateTime?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        contentPadding: EdgeInsets.zero,
+        backgroundColor: Colors.transparent,
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: width ?? renderBox.size.width,
+            child: _WebDatePicker(
+              initialDate: initialDate,
+              firstDate: firstDate ?? DateTime(0),
+              lastDate: lastDate ?? DateTime(100000),
+              withoutActionButtons: withoutActionButtons,
+              weekendDaysColor: weekendDaysColor,
+              firstDayOfWeekIndex: firstDayOfWeekIndex ?? 0,
+              selectedDayColor: selectedDayColor,
+              confirmButtonColor: confirmButtonColor,
+              cancelButtonColor: cancelButtonColor,
+              backgroundColor: backgroundColor,
+              blockedDates: blockedDates ?? [],
+              closeOnDaySelected: closeOnDaySelected,
+              onDateDeleted: onDateDeleted,
+            ),
+          ),
+        ),
+      ),
+    );
+  } else {
+    return showPopupDialog<DateTime?>(
+      context,
+      (context) => _WebDatePicker(
+        initialDate: initialDate,
+        firstDate: firstDate ?? DateTime(0),
+        lastDate: lastDate ?? DateTime(100000),
+        withoutActionButtons: withoutActionButtons,
+        weekendDaysColor: weekendDaysColor,
+        firstDayOfWeekIndex: firstDayOfWeekIndex ?? 0,
+        selectedDayColor: selectedDayColor,
+        confirmButtonColor: confirmButtonColor,
+        cancelButtonColor: cancelButtonColor,
+        backgroundColor: backgroundColor,
+        blockedDates: blockedDates ?? [],
+        closeOnDaySelected: closeOnDaySelected,
+        onDateDeleted: onDateDeleted,
+      ),
+      asDropDown: true,
+      useTargetWidth: width != null ? false : true,
+      dialogWidth: width,
+    );
+  }
+}
+
+Future<DateTimeRange?> showWebDateRangePicker({
   required BuildContext context,
   required DateTime initialDate,
   DateTime? initialDate2,
@@ -43,8 +115,9 @@ Future<DateTimeRange?> showWebDatePicker({
   Color? backgroundColor,
   int? firstDayOfWeekIndex,
   bool asDialog = false,
-  bool enableDateRangeSelection = false,
   List<DateTime>? blockedDates,
+  bool closeOnDaySelected = true,
+  final void Function()? onDateDeleted,
 }) {
   if (asDialog) {
     final renderBox = context.findRenderObject()! as RenderBox;
@@ -68,8 +141,10 @@ Future<DateTimeRange?> showWebDatePicker({
               confirmButtonColor: confirmButtonColor,
               cancelButtonColor: cancelButtonColor,
               backgroundColor: backgroundColor,
-              enableDateRangeSelection: enableDateRangeSelection,
+              enableDateRangeSelection: true,
               blockedDates: blockedDates ?? [],
+              closeOnDaySelected: closeOnDaySelected,
+              onDateDeleted: onDateDeleted,
             ),
           ),
         ),
@@ -90,8 +165,10 @@ Future<DateTimeRange?> showWebDatePicker({
         confirmButtonColor: confirmButtonColor,
         cancelButtonColor: cancelButtonColor,
         backgroundColor: backgroundColor,
-        enableDateRangeSelection: enableDateRangeSelection,
+        enableDateRangeSelection: true,
         blockedDates: blockedDates ?? [],
+        closeOnDaySelected: closeOnDaySelected,
+        onDateDeleted: onDateDeleted,
       ),
       asDropDown: true,
       useTargetWidth: width != null ? false : true,
@@ -115,6 +192,8 @@ class _WebDatePicker extends StatefulWidget {
     this.cancelButtonColor,
     this.backgroundColor,
     this.enableDateRangeSelection = false,
+    required this.closeOnDaySelected,
+    required this.onDateDeleted,
   });
 
   final List<DateTime> blockedDates;
@@ -130,6 +209,8 @@ class _WebDatePicker extends StatefulWidget {
   final Color? cancelButtonColor;
   final Color? backgroundColor;
   final bool enableDateRangeSelection;
+  final bool closeOnDaySelected;
+  final void Function()? onDateDeleted;
 
   @override
   State<_WebDatePicker> createState() => _WebDatePickerState();
@@ -212,8 +293,8 @@ class _WebDatePickerState extends State<_WebDatePicker> {
             date.weekday == DateTime.sunday;
         final color = isEnabled
             ? widget.selectedDayColor ?? theme.colorScheme.primary
-            : widget.selectedDayColor?.withOpacity(0.5) ??
-                theme.colorScheme.primary.withOpacity(0.5);
+            : widget.selectedDayColor?.withValues(alpha: 0.5) ??
+                theme.colorScheme.primary.withValues(alpha: 0.5);
         final cellTextStyle = isSelected
             ? textStyle?.copyWith(color: theme.colorScheme.onPrimary)
             : isEnabled
@@ -222,7 +303,7 @@ class _WebDatePickerState extends State<_WebDatePicker> {
                     : textStyle
                 : textStyle?.copyWith(
                     color: isWeekend && widget.weekendDaysColor != null
-                        ? widget.weekendDaysColor?.withOpacity(0.5)
+                        ? widget.weekendDaysColor?.withValues(alpha: 0.5)
                         : theme.disabledColor);
 
         final isHovered = widget.enableDateRangeSelection &&
@@ -265,6 +346,14 @@ class _WebDatePickerState extends State<_WebDatePicker> {
                 }
               } else {
                 setState(() => _selectedStartDate = _selectedEndDate = date);
+                if (widget.closeOnDaySelected) {
+                  Navigator.of(context).pop(
+                    widget.enableDateRangeSelection
+                        ? DateTimeRange(
+                            start: _selectedStartDate, end: _selectedEndDate)
+                        : _selectedStartDate,
+                  );
+                }
               }
             },
             onHover: (hovering) {
@@ -361,7 +450,7 @@ class _WebDatePickerState extends State<_WebDatePicker> {
       final color = isEnabled
           ? widget.selectedDayColor ?? theme.colorScheme.primary
           : (widget.selectedDayColor ?? theme.colorScheme.primary)
-              .withOpacity(0.5);
+              .withValues(alpha: 0.5);
       final shortMonthNames = LocaleDateSymbols.shortMonths(
           Localizations.localeOf(context).toString());
       Widget child = Container(
@@ -412,7 +501,7 @@ class _WebDatePickerState extends State<_WebDatePicker> {
       final color = isEnabled
           ? widget.selectedDayColor ?? theme.colorScheme.primary
           : (widget.selectedDayColor ?? theme.colorScheme.primary)
-              .withOpacity(0.5);
+              .withValues(alpha: 0.5);
       Widget child = Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -464,7 +553,7 @@ class _WebDatePickerState extends State<_WebDatePicker> {
       final color = isEnabled
           ? widget.selectedDayColor ?? theme.colorScheme.primary
           : (widget.selectedDayColor ?? theme.colorScheme.primary)
-              .withOpacity(0.5);
+              .withValues(alpha: 0.5);
       Widget child = Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -690,47 +779,111 @@ class _WebDatePickerState extends State<_WebDatePicker> {
             ),
 
             /// Actions
-            Row(
+            Column(
               children: [
-                /// Reset
                 if (!widget.withoutActionButtons)
-                  _iconWidget(Icons.restart_alt,
-                      tooltip: localizations.backButtonTooltip,
-                      onTap: _onResetState),
-                if (!widget.withoutActionButtons) const SizedBox(width: 4.0),
+                  Row(
+                    children: [
+                      /// Reset
+                      _iconWidget(Icons.restart_alt,
+                          tooltip: localizations.backButtonTooltip,
+                          onTap: _onResetState),
+                      const SizedBox(width: 4.0),
 
-                /// Today
-                if (!widget.withoutActionButtons)
-                  _iconWidget(Icons.today,
-                      tooltip: localizations.currentDateLabel,
-                      onTap: _onStartDateChanged),
-                const Spacer(),
-
-                /// CANCEL
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    localizations.cancelButtonLabel,
-                    style: TextStyle(
-                        color: widget.cancelButtonColor ??
-                            theme.colorScheme.primary),
+                      /// Go to Today
+                      _iconWidget(Icons.today,
+                          tooltip:
+                              '${localizations.searchFieldLabel} ${localizations.currentDateLabel}',
+                          onTap: _onStartDateChanged),
+                    ],
                   ),
-                ),
-
-                /// OK
-                if (_viewMode == _PickerViewMode.day) ...[
-                  const SizedBox(width: 4.0),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(DateTimeRange(
-                        start: _selectedStartDate, end: _selectedEndDate)),
-                    child: Text(
-                      localizations.okButtonLabel,
-                      style: TextStyle(
-                          color: widget.confirmButtonColor ??
-                              theme.colorScheme.primary),
-                    ),
+                if (!widget.enableDateRangeSelection)
+                  Row(
+                    children: [
+                      // Delete Date
+                      if (widget.onDateDeleted != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            widget.onDateDeleted!();
+                            Navigator.of(context).pop(null);
+                          },
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
+                          label: Text(
+                            localizations.deleteButtonTooltip,
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      if (widget.onDateDeleted != null) Spacer(),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(
+                          DateTime.now(),
+                        ),
+                        child: Text(
+                          '${localizations.keyboardKeySelect} ${localizations.currentDateLabel}',
+                          style: TextStyle(
+                              color: widget.confirmButtonColor ??
+                                  theme.colorScheme.primary),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                if (widget.enableDateRangeSelection)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (widget.onDateDeleted != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            widget.onDateDeleted!();
+                            Navigator.of(context).pop(null);
+                          },
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
+                          label: Text(
+                            localizations.deleteButtonTooltip,
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      if (widget.onDateDeleted != null) Spacer(),
+
+                      /// CANCEL
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(
+                          localizations.cancelButtonLabel,
+                          style: TextStyle(
+                              color: widget.cancelButtonColor ??
+                                  theme.colorScheme.primary),
+                        ),
+                      ),
+
+                      /// OK
+                      if (_viewMode == _PickerViewMode.day) ...[
+                        const SizedBox(width: 4.0),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(
+                            !widget.enableDateRangeSelection
+                                ? _selectedStartDate
+                                : DateTimeRange(
+                                    start: _selectedStartDate,
+                                    end: _selectedEndDate,
+                                  ),
+                          ),
+                          child: Text(
+                            localizations.okButtonLabel,
+                            style: TextStyle(
+                                color: widget.confirmButtonColor ??
+                                    theme.colorScheme.primary),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
               ],
             ),
           ],

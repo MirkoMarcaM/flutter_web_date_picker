@@ -17,7 +17,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late TextEditingController _controller;
-  late DateTimeRange _selectedDateRange;
+  late DateTime? _selectedDateRange;
   Locale? _locale;
   bool _asDialog = false;
   bool _enableDateRangeSelection = false;
@@ -33,13 +33,9 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    _selectedDateRange = DateTimeRange(
-        start: DateTime.now().subtract(Duration(days: 5)),
-        end: DateTime.now().add(Duration(days: 5)));
-    _controller = TextEditingController(
-        text: _enableDateRangeSelection
-            ? "From ${_selectedDateRange.start.toString().split(' ')[0]} to ${_selectedDateRange.end.toString().split(' ')[0]}"
-            : _selectedDateRange.start.toString().split(' ')[0]);
+    _selectedDateRange = DateTime.now();
+    _controller =
+        TextEditingController(text: _selectedDateRange?.toIso8601String());
     _locale = _supportedLocales[0];
   }
 
@@ -105,8 +101,7 @@ class _MyAppState extends State<MyApp> {
                   onTap: () async {
                     final pickedDateRange = await showWebDatePicker(
                         context: textFieldKey.currentContext!,
-                        initialDate: _selectedDateRange.start,
-                        initialDate2: _selectedDateRange.end,
+                        initialDate: _selectedDateRange ?? DateTime.now(),
                         firstDate:
                             DateTime.now().subtract(const Duration(days: 7)),
                         lastDate:
@@ -118,18 +113,13 @@ class _MyAppState extends State<MyApp> {
                         // backgroundColor: Colors.white,
                         // firstDayOfWeekIndex: 1,
                         asDialog: _asDialog,
-                        enableDateRangeSelection: _enableDateRangeSelection,
+                        onDateDeleted: () {},
                         blockedDates: [DateTime.now().add(Duration(days: 2))]);
-                    if (pickedDateRange != null) {
-                      _selectedDateRange = pickedDateRange;
-                      if (_enableDateRangeSelection) {
-                        _controller.text =
-                            "From ${_selectedDateRange.start.toString().split(' ')[0]} to ${_selectedDateRange.end.toString().split(' ')[0]}";
-                      } else {
-                        _controller.text =
-                            _selectedDateRange.start.toString().split(' ')[0];
-                      }
-                    }
+                    _selectedDateRange = pickedDateRange;
+                    _controller.text =
+                        _selectedDateRange?.toIso8601String() ?? '';
+                    // _controller.text =
+                    //     "From ${_selectedDateRange?.start.toString().split(' ')[0]} to ${_selectedDateRange?.end.toString().split(' ')[0]}";
                   },
                 ),
               ],
